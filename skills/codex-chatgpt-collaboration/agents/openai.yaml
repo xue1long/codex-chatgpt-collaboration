@@ -1,7 +1,7 @@
 interface:
   display_name: "Codex × ChatGPT Collaboration"
-  short_description: "Consult visible top-tier ChatGPT before each task"
-  default_prompt: "Use $codex-chatgpt-collaboration before starting this task: reuse ChatGPT, verify the current visible Pro or strongest labeled tier, submit exactly once, obtain complete advice, then execute and verify locally."
+  short_description: "Optional ChatGPT review for complex research and design"
+  default_prompt: "Use $codex-chatgpt-collaboration for external research, complex architecture, high-impact independent review, or an explicit ChatGPT request. Do not use for ordinary local tasks. Choose local-first, then pass the disclosure-authorization gate before opening ChatGPT or sending any content."
 
 policy:
   allow_implicit_invocation: true

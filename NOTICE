@@ -1,12 +1,18 @@
-Codex ChatGPT Collaboration Skill
+Codex ChatGPT Collaboration
 
-This project adapts concepts and text from:
+This project adapts the MIT-licensed Codex Skill from:
+https://github.com/AlexZander-666/codex-chatgpt-collaboration-skill
+Base commit: 2d6fb4aed314411db70e749594269d8f2bfbae10
+
+The project also adapts concepts and text from the MIT-licensed prompt project:
 https://github.com/manwithshit/codex-chatgpt-collaboration-prompt
-upstream commit: 21c1b57
+Source commit: 21c1b57a52ba8841d302ad2057f791ddb074142f
 
-Original work copyright (c) 2026 manwithshit and licensed under the MIT License.
-The adaptation reorganizes the prompt as a Codex Skill, adds a fail-closed state
-machine, progressive-disclosure references, reporting rules, and a read-only
-context audit helper.
+The upstream copyright notices are retained in LICENSE. This project preserves
+the upstream Skill's Browser workflow, message-integrity checks, and guarded
+recovery contract. Project-specific changes include local-first route policy,
+explicit ChatGPT request priority, clarified disclosure authorization, added
+contract tests, and project documentation. File-level provenance and limits of
+the available history are recorded in docs/development/upstream-sources.md.
 
-This project is community-maintained and is not an official OpenAI project.
+This is a community-maintained project and is not an official OpenAI project.

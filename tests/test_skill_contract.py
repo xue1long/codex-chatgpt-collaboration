@@ -17,6 +17,40 @@ class SkillContractTests(unittest.TestCase):
         cls.composer_text = (SKILL / "references" / "composer-contract.md").read_text(encoding="utf-8")
         cls.report_text = (SKILL / "references" / "report-template.md").read_text(encoding="utf-8")
         cls.openai_text = (SKILL / "agents" / "openai.yaml").read_text(encoding="utf-8")
+        cls.security_text = (SKILL / "references" / "security-boundary.md").read_text(encoding="utf-8")
+        cls.readme_text = (REPOSITORY / "README.md").read_text(encoding="utf-8")
+
+    def parse_routes(self) -> dict[str, str]:
+        block = re.search(
+            r"<!-- ROUTING_TABLE_START -->\s*(.*?)\s*<!-- ROUTING_TABLE_END -->",
+            self.skill_text,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(block)
+        assert block is not None
+        routes: dict[str, str] = {}
+        for line in block.group(1).splitlines():
+            if not line.startswith("|") or line.startswith("|---") or "Task scenario" in line:
+                continue
+            scenario, route, _reason = (cell.strip() for cell in line.strip("|").split("|", 2))
+            routes[scenario] = route
+        return routes
+
+    def parse_route_priority(self) -> dict[str, str]:
+        block = re.search(
+            r"<!-- ROUTE_PRIORITY_START -->\s*(.*?)\s*<!-- ROUTE_PRIORITY_END -->",
+            self.skill_text,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(block)
+        assert block is not None
+        priority: dict[str, str] = {}
+        for line in block.group(1).splitlines():
+            if not line.startswith("|") or line.startswith("|---") or "Condition" in line:
+                continue
+            condition, route, _authorization = (cell.strip() for cell in line.strip("|").split("|", 2))
+            priority[condition] = route
+        return priority
 
     def parse_transitions(self) -> dict[str, set[str]]:
         block = re.search(
@@ -58,7 +92,11 @@ class SkillContractTests(unittest.TestCase):
     def test_implicit_invocation_policy_and_default_prompt(self) -> None:
         self.assertRegex(self.openai_text, r"(?m)^\s*allow_implicit_invocation:\s*true\s*$")
         self.assertIn("$codex-chatgpt-collaboration", self.openai_text)
-        self.assertIn("submit exactly once", self.openai_text)
+        self.assertIn("external research", self.openai_text)
+        self.assertIn("explicit ChatGPT request", self.openai_text)
+        self.assertIn("local-first", self.openai_text)
+        self.assertNotIn("before starting this task", self.openai_text)
+        self.assertNotIn("every task", self.openai_text.lower())
         self.assertNotIn("highest-tier", self.openai_text)
         description = re.search(
             r'(?m)^\s*short_description:\s*"([^"]+)"\s*$',
@@ -68,6 +106,132 @@ class SkillContractTests(unittest.TestCase):
         assert description is not None
         self.assertLessEqual(len(description.group(1)), 64)
         self.assertGreaterEqual(len(description.group(1)), 25)
+
+    def test_conditional_route_table_covers_local_and_external_cases(self) -> None:
+        routes = self.parse_routes()
+        expected = {
+            "Ordinary code changes": "`local_only`",
+            "Small bug fixes or deterministic implementation": "`local_only`",
+            "File search, symbol lookup, or call-chain analysis": "`local_only`",
+            "Routine log diagnosis": "`local_only`",
+            "A local test failure": "`local_only`",
+            "Simple documentation edits or deterministic data processing": "`local_only`",
+            "A question fully answerable from the current repository and available local evidence": "`local_only`",
+            "Research requiring current external technical sources or comparison of external repositories": "`chatgpt_web` when external research materially adds value",
+            "Complex architecture with multiple viable options and meaningful tradeoffs": "`chatgpt_web` when an independent comparison can change the decision",
+            "High-impact independent review of security, permissions, core protocols, migration, or broad refactors": "`chatgpt_web` when independent review is useful",
+            "User explicitly requests ChatGPT research, review, or joint work": "`chatgpt_web`",
+        }
+        self.assertEqual(routes, expected)
+        self.assertEqual(len(routes), 11)
+
+    def test_explicit_chatgpt_request_has_route_priority_over_local_evidence(self) -> None:
+        priority = self.parse_route_priority()
+        self.assertEqual(
+            priority["User explicitly requests ChatGPT, even when local evidence is sufficient"],
+            "`chatgpt_web`",
+        )
+        self.assertIn("An explicit user request always takes priority over automatic routing", self.skill_text)
+        self.assertIn("An explicit user request always takes priority over automatic routing", self.workflow_text)
+
+    def test_explicit_review_request_routes_to_chatgpt_web(self) -> None:
+        routes = self.parse_routes()
+        self.assertEqual(
+            routes["User explicitly requests ChatGPT research, review, or joint work"],
+            "`chatgpt_web`",
+        )
+        self.assertIn("unless the user explicitly requests ChatGPT", self.skill_text.split("---", 2)[1])
+
+    def test_automatic_ordinary_code_route_stays_local(self) -> None:
+        self.assertEqual(self.parse_routes()["Ordinary code changes"], "`local_only`")
+
+    def test_automatic_file_search_route_stays_local(self) -> None:
+        self.assertEqual(
+            self.parse_routes()["File search, symbol lookup, or call-chain analysis"],
+            "`local_only`",
+        )
+
+    def test_automatic_sufficient_local_evidence_stays_local(self) -> None:
+        priority = self.parse_route_priority()
+        self.assertEqual(
+            priority["No explicit request; local evidence is sufficient"],
+            "`local_only`",
+        )
+
+    def test_automatic_complex_route_requires_material_external_value(self) -> None:
+        priority = self.parse_route_priority()
+        self.assertEqual(
+            priority["No explicit request; complex task and outside advice adds material value"],
+            "`chatgpt_web` when external advice materially adds value",
+        )
+
+    def test_explicit_route_does_not_authorize_local_source_disclosure(self) -> None:
+        priority = self.parse_route_priority()
+        self.assertEqual(
+            priority["User explicitly requests ChatGPT, even when local evidence is sufficient"],
+            "`chatgpt_web`",
+        )
+        self.assertIn("does not authorize repository-derived facts, source files, logs, or attachments", self.security_text)
+        self.assertIn("Obtain separate task-specific approval for any such local content", self.workflow_text)
+
+    def test_explicit_route_authorizes_only_user_task_text_without_extra_approval(self) -> None:
+        self.assertIn("only the task text they supplied and the minimum question needed to answer it", self.security_text)
+        self.assertIn("does not authorize repository-derived facts, source files, logs, or attachments", self.security_text)
+
+    def test_readme_no_longer_requires_every_task_consultation(self) -> None:
+        lowered = self.readme_text.lower()
+        for phrase in (
+            "before substantive action on every user task",
+            "including for routine tasks",
+            "覆盖所有任务",
+            "每个任务都明确执行",
+            "每个任务开始前自动与 chatgpt",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertNotIn(phrase.lower(), lowered)
+        self.assertIn("普通任务由 Codex 本地完成", self.readme_text)
+        self.assertIn("用户明确要求 ChatGPT 时", self.readme_text)
+
+    def test_route_priority_is_consistent_across_skill_and_workflow(self) -> None:
+        required_rule = "An explicit user request always takes priority over automatic routing"
+        self.assertIn(required_rule, self.skill_text)
+        self.assertIn(required_rule, self.workflow_text)
+        self.assertIn("Only when the user has not explicitly requested ChatGPT", self.skill_text)
+        self.assertIn("only when the user has not explicitly requested ChatGPT", self.workflow_text)
+        self.assertIn(
+            "When the user has not explicitly requested ChatGPT and local evidence is sufficient",
+            self.skill_text,
+        )
+        self.assertNotIn(
+            "If local evidence is sufficient or outside advice would only be optional decoration, choose `local_only`",
+            self.skill_text,
+        )
+        self.assertNotIn(
+            "If local evidence already settles the question, stay `local_only`",
+            self.workflow_text,
+        )
+
+    def test_local_only_route_never_enters_browser_workflow(self) -> None:
+        for phrase in (
+            "The `local_only` route must not open ChatGPT",
+            "run the connection gate",
+            "construct an external payload",
+            "Only a selected `chatgpt_web` route that passes disclosure authorization",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.skill_text)
+        self.assertIn("do not open ChatGPT, enter `CONNECTING`", self.workflow_text)
+
+    def test_every_task_consultation_rule_is_removed(self) -> None:
+        combined = self.skill_text + self.openai_text + self.workflow_text
+        for phrase in (
+            "Consult before every task",
+            "Send every task through the collaboration loop",
+            "Every Codex task starts",
+            "Use for every task before substantive local action",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertNotIn(phrase, combined)
 
     def test_skill_requires_current_accepted_input_and_model_evidence(self) -> None:
         for phrase in (
@@ -359,6 +523,92 @@ class SkillContractTests(unittest.TestCase):
         ):
             with self.subTest(field=field):
                 self.assertIn(field, self.report_text)
+
+    def test_external_review_requirement_does_not_authorize_disclosure(self) -> None:
+        self.assertIn("`route=chatgpt_web` or `external_review_required=true`", self.security_text)
+        self.assertIn("neither value by itself authorizes disclosure", self.security_text)
+        self.assertIn("Implicit Skill matching is never disclosure approval", self.security_text)
+
+    def test_explicit_chatgpt_request_does_not_authorize_repository_content(self) -> None:
+        self.assertIn("that request authorizes only the task text they supplied", self.security_text)
+        self.assertIn("It does not authorize repository-derived facts, source files, logs, or attachments", self.security_text)
+        self.assertIn("does not cover repository-derived context or files", self.skill_text)
+
+    def test_implicit_route_requires_approval_before_browser_communication(self) -> None:
+        for phrase in (
+            "If Codex selects ChatGPT automatically, do not open the ChatGPT page or send even the connection-gate message",
+            "until the user approves the proposed disclosure",
+            "purpose, `chatgpt_web` transport",
+            "connection message and proposed task payload",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.security_text)
+        self.assertIn("obtain approval for the fixed connection-test message", self.skill_text)
+
+    def test_payload_must_match_authorized_scope_and_marker(self) -> None:
+        for phrase in (
+            "confirm the exact approved information is what the canonical payload contains",
+            "existing task marker/payload fingerprint or hash",
+            "If the payload changes in a way that adds or changes disclosed information, stop and obtain renewed approval",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.security_text)
+
+    def test_scanner_pass_is_not_disclosure_authorization(self) -> None:
+        self.assertIn("A scanner result of `PASS` is only a signal and is never authorization", self.security_text)
+
+    def test_withdrawn_authorization_stops_external_send(self) -> None:
+        self.assertIn("If the user withdraws approval before send, do not send", self.security_text)
+        self.assertIn("If approval is withdrawn", self.skill_text)
+
+    def test_unauthorized_attachments_and_sensitive_material_are_blocked(self) -> None:
+        self.assertIn("Never attach files unless the exact file set has explicit, task-specific approval", self.security_text)
+        for phrase in (
+            "credentials, cookies, authentication headers, private keys, recovery codes, passwords",
+            "raw production data",
+            "browser profiles",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.security_text)
+
+    def test_send_unknown_requires_observing_the_original_conversation(self) -> None:
+        transitions = self.parse_transitions()
+        self.assertNotIn("SEND_ATTEMPTED", transitions["SEND_UNKNOWN"])
+        self.assertIn("SEND_CONFIRMED", transitions["SEND_UNKNOWN"])
+        self.assertIn("SEND_RETRY_READY", transitions["SEND_UNKNOWN"])
+        self.assertIn("Observe the same conversation", self.skill_text)
+        self.assertIn("Reacquire and inspect the same conversation", self.workflow_text)
+
+    def test_fallback_keeps_original_guard_conditions(self) -> None:
+        for phrase in (
+            "at least three canonical absence reads span at least five seconds",
+            "conversation identity",
+            "composer identity",
+            "exact unsent payload",
+            "enabled send control",
+            "inactive-generation state",
+            "immediate pre-fallback recheck",
+            "cannot create a server idempotency key",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.workflow_text)
+
+    def test_unknown_send_cannot_be_bypassed_with_new_identifiers(self) -> None:
+        for phrase in (
+            "original task, task epoch, marker, and conversation",
+            "Do not create a replacement consultation",
+            "increment that epoch",
+            "replace its marker",
+            "switch conversations to escape checking the original outcome",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.workflow_text)
+
+    def test_fallback_failure_blocks_without_another_retry(self) -> None:
+        transitions = self.parse_transitions()
+        self.assertNotIn("FALLBACK_ATTEMPTED", transitions["FALLBACK_UNKNOWN"])
+        self.assertNotIn("SEND_RETRY_READY", transitions["FALLBACK_UNKNOWN"])
+        self.assertIn("After the one permitted fallback fails or remains unknown, observe only; do not retry again", self.workflow_text)
 
 
 if __name__ == "__main__":
