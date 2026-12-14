@@ -45,4 +45,4 @@ Review the upstream sources listed in `upstream-sources.md`. Compare changes aga
 5. Confirm the exact remote and its history before the first push. Never force-push over remote work.
 6. Record the commit and remote verification in `docs/release/github-publication-report.md`.
 
-See [the test strategy](../testing/test-strategy.md), [upstream notes](upstream-sources.md), and the [development history](history/README.md).
+See [the test strategy](../testing/test-strategy.md), [upstream notes](upstream-sources.md), the [development history](history/README.md), and the [publication report](../release/github-publication-report.md).

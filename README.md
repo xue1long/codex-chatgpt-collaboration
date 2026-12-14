@@ -96,6 +96,8 @@ python -B scripts/sync_skill_runtime.py --check
 
 See [the development guide](docs/development/guide.md), [test strategy](docs/testing/test-strategy.md), and [architecture overview](docs/architecture/overview.md).
 
+The initial publication checks and remaining limitations are recorded in the [GitHub publication report](docs/release/github-publication-report.md).
+
 ## Current status and limitations
 
 - Local routing, explicit ChatGPT route priority, disclosure constraints, canonicalization, and guarded recovery are documented and covered by local contract tests.
