@@ -6,6 +6,8 @@
 - Final state: VERIFIED / BLOCKED
 - ChatGPT consulted: yes / no
 - Connection gate: success / recovery success / skipped (prior session verified) / failure / not run (`local_only`)
+- Session access check: <single snapshot or bounded missing-signal recheck; browser, authentication, project, input, and model evidence>
+- Conversation scope: <new independent task / same-task follow-up in the active conversation>
 - Selected model tier: <observed label>
 - Model-selection evidence: <visible choices and selected state>
 - Task epoch: <new epoch created; prior provenance expired>

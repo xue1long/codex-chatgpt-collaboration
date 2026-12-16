@@ -1,7 +1,7 @@
 interface:
   display_name: "Codex × ChatGPT Collaboration"
   short_description: "Optional ChatGPT review for complex research and design"
-  default_prompt: "Use $codex-chatgpt-collaboration for external research, complex architecture, high-impact independent review, or an explicit ChatGPT request. Do not use for ordinary local tasks. Choose local-first; for authorized ChatGPT consultation, use a new conversation in the Codex Advisory project from Codex's side browser, then pass the disclosure-authorization gate before sending content."
+  default_prompt: "Use $codex-chatgpt-collaboration for external research, complex architecture, high-impact independent review, or an explicit ChatGPT request. Do not use for ordinary local tasks. Choose local-first; use Codex's side browser and the Codex Advisory project for authorized ChatGPT consultation. Start one conversation per independent task and continue it for same-task follow-ups. Pass the disclosure-authorization gate before sending content."
 
 policy:
   allow_implicit_invocation: true

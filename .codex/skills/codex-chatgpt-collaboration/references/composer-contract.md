@@ -40,7 +40,7 @@ The bundled read-only helper at `scripts/composer_contract.py` implements the st
 
 ## Task epoch and write-ahead provenance
 
-Every new Codex user task starts a new task epoch. Discard all prior in-memory draft provenance at that boundary. A clean ChatGPT conversation is required for the new task; an unsent draft from an earlier task is never resumed merely because its marker, hash, body, or prior provenance is known.
+Every new independent Codex user task starts a new task epoch. Follow-up questions, corrections, and revisions that continue the active task stay in that epoch and conversation, but every new outbound message needs its own write-ahead draft provenance. At the boundary of a new independent task, discard prior in-memory draft provenance and start a clean ChatGPT conversation; an unsent draft from an earlier independent task is never resumed merely because its marker, hash, body, or prior provenance is known.
 
 Within one task epoch, draft ownership is based on recorded authorship, not the current route.
 
