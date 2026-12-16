@@ -53,11 +53,11 @@ Require all of the following:
 4. ChatGPT produced a complete response.
 5. Codex can read the response verbatim.
 
-A visible and selectable `Pro` option may prove the selected tier for that moment. If `Pro` is unavailable, use a choice the current UI explicitly labels as its strongest reasoning tier. Do not claim a global capability ranking, infer a paid tier from account assumptions, or rely on product memory or a prior task. Do not buy or upgrade a plan.
+A visible and selectable `Pro` option may prove the selected tier for that moment. If `Pro` is unavailable, use the current visible, selected model when its state is readable, even when the UI does not label it the strongest tier. Record its exact label and do not claim a global capability ranking. If the UI explicitly reports that the selected model has reached a usage limit or is unavailable, enter `BLOCKED` when the send control is disabled or a submission fails for that reason. Do not infer model rank from product memory or a prior task, and do not buy or upgrade a plan.
 
 ## Browser and conversation reuse
 
-Maintain one browser tab across consultation tasks when possible. Prefer a tab created by the Skill's browser session and record it as `SKILL_RESERVED_TAB`; do not claim or relabel a user's shared/manual tab for disposable-task cleanup. Every new task entering this consultation workflow starts a new task epoch, expires all prior payload provenance, and starts a clean conversation inside the reserved tab so unrelated task context does not leak. A new-chat route isolates canonical turns but does not prove that same-origin composer storage is empty. Stable residual text in a provably reserved tab is managed automation state and must be reset before new input; content in a shared or ownership-uncertain tab retains the narrower ownership rules below.
+Use only Codex's built-in side browser (the in-app browser exposed in the current Codex session) for ChatGPT pages. For each authorized consultation, use the user's ChatGPT project named `Codex Advisory` and start a new conversation inside that project using its project-scoped new-chat control. Do not use a default/personal chat or switch to system Chrome, Edge, or another external browser. If the Codex side browser or the `Codex Advisory` project is unavailable, enter `BLOCKED` and report the missing capability; do not fall back to another browser or project. Maintain one tab in that side browser across consultation tasks when possible. Prefer a tab created by the Skill's browser session and record it as `SKILL_RESERVED_TAB`; do not claim or relabel a user's shared/manual tab for disposable-task cleanup. Every new task entering this consultation workflow starts a new task epoch, expires all prior payload provenance, and starts a clean conversation inside the reserved tab so unrelated task context does not leak. A new-chat route isolates canonical turns but does not prove that same-origin composer storage is empty. Stable residual text in a provably reserved tab is managed automation state and must be reset before new input; content in a shared or ownership-uncertain tab retains the narrower ownership rules below.
 
 Include a deterministic `CODEX_TASK_ID:<marker>` in the submitted envelope. After interruption, search the current conversation for that marker before retrying. If the message exists, recover or wait for its response; do not resend it.
 
@@ -174,7 +174,7 @@ Enter `BLOCKED` for the consultation path when:
 
 - the required browser surface is unavailable;
 - authentication or human verification is required;
-- the target Pro or UI-labeled strongest reasoning tier cannot be identified or selected from visible page evidence;
+- the selected-model state cannot be identified from visible page evidence, or the model usage limit disables sending;
 - a recognized stale Codex draft changes, fails its immediate pre-clear recheck, contains an attachment, coexists with a canonical user turn, or reappears after the one-shot reset;
 - a managed-task draft is not in a recorded reserved tab, changes, has an attachment or user turn, or reappears after the one-shot reset;
 - a pre-input draft matches neither current-epoch provenance nor the complete stale-Codex classifier and lacks exact task-local removal authorization;
