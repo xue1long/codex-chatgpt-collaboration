@@ -4,8 +4,8 @@ Use the following states literally for the consultation portion of a task.
 
 | State | Entry condition | Allowed work | Exit condition |
 | --- | --- | --- | --- |
-| `CONNECTING` | A task is routed to `chatgpt_web` and passes the disclosure-authorization gate | Open or reuse one managed tab, prepare the unsent gate message, establish composer readiness and current model evidence, submit once, and verify the complete reply | All connection checks pass, or a concrete failure occurs |
-| `CONNECTED` | Page access, send, complete reply, and verbatim readback succeeded | Prepare the bounded task envelope | A complete envelope is ready |
+| `CONNECTING` | First authorized use after installation, or a previously verified browser session became invalid; disclosure authorization passes | Open or reuse one managed tab, prepare the unsent gate message, establish composer readiness and current model evidence, submit once, and verify the complete reply | All connection checks pass, or a concrete failure occurs |
+| `CONNECTED` | The current connection gate succeeded, or read-only checks confirm a previously verified session remains accessible | Prepare the bounded task envelope in a new Codex Advisory project conversation | A complete envelope is ready |
 | `CONSULTING` | The complete envelope was sent | Wait for completion, read the response, preserve its URL and question count | A complete response was captured, or recovery fails |
 | `REVIEWING` | A complete response was captured | Compare with repository constraints, inspect source, implement authorized changes, and verify | Acceptance evidence passes, a correction is needed, or verification cannot proceed |
 | `VERIFIED` | Every relevant acceptance criterion has supporting evidence | Produce the final report | Terminal |
@@ -17,18 +17,18 @@ An explicit user request always takes priority over automatic routing. When the 
 
 When there is no explicit request, the default route is `local_only`. Use the Codex native workflow for ordinary coding, small bug fixes, file search, call-chain analysis, routine logs, local tests, simple documentation, deterministic processing, and questions answered by available local evidence. Consider `chatgpt_web` only when current external research, multiple meaningful architecture tradeoffs, or high-impact independent review makes outside advice materially useful. This local-evidence rule applies only when the user has not explicitly requested ChatGPT. Use native Explorer/Implementer/Reviewer agents when they help; their roles are separate from the task route. Host Skill matching is conditional discovery, not a guaranteed router.
 
-The `local_only` route stays outside this consultation state machine: do not open ChatGPT, enter `CONNECTING`, construct an outbound payload, or invoke Browser communication. Only `chatgpt_web` tasks that pass the gate below may enter `CONNECTING`.
+The `local_only` route stays outside this consultation state machine: do not open ChatGPT, enter `CONNECTING`, construct an outbound payload, or invoke Browser communication. Only authorized `chatgpt_web` tasks may run the initial/recovery gate or reuse a still-valid session.
 
 ## Disclosure-authorization gate
 
-Run this gate after selecting `chatgpt_web` and before opening a ChatGPT page or sending the connection message. The need for external review and permission to disclose are separate decisions.
+Run this gate on the first authorized `chatgpt_web` use after installation, or when prior browser-session validation is invalid. Do not repeat the fixed connection message for every task. The need for external review and permission to disclose are separate decisions.
 
-1. For automatic/implicit route selection, obtain the user's approval for the proposed disclosure before any Browser communication. Present its purpose, transport, exact message or payload, local file/attachment scope, and sensitivity assessment.
+1. For automatic/implicit route selection, obtain the user's approval for the proposed disclosure before any Browser communication. Present its purpose, transport, exact task payload, local file/attachment scope, and sensitivity assessment. Include the fixed connection-test message only when the initial/recovery gate is required.
 2. An explicit request to consult ChatGPT authorizes the user-provided task text and the minimum question needed to answer it. It does not authorize repository-derived facts, source code, logs, or attachments. Obtain separate task-specific approval for any such local content.
 3. Default to a concise, verified prose summary. Never transmit credentials, cookies, authentication headers, private keys, recovery codes, passwords, raw production data, browser profiles, or other prohibited material. Do not attach files unless the exact file set has explicit approval and passes the existing file-selection rules.
 4. Build the final canonical payload first. Verify the approval covers its actual text and scope, then record the authorization basis, task, purpose, transport, approved file scope, and the existing marker/hash in the current task record or final report. Do not create a database or Journal for this record.
 5. If the payload changes after approval, recheck the new canonical payload against the approved scope and obtain renewed approval when it adds or changes disclosed information. Stop immediately if authorization is withdrawn. A scanner `PASS` is not authorization.
-6. If required approval is absent, do not enter `CONNECTING` or send the fixed connection test. Report the exact missing approval. Continue local work only if it still satisfies the user's request without pretending that external review occurred.
+6. If required approval is absent, do not enter `CONNECTING` or send any message. Report the exact missing approval. Continue local work only if it still satisfies the user's request without pretending that external consultation occurred.
 
 ## Required transitions
 
@@ -54,6 +54,14 @@ Require all of the following:
 5. Codex can read the response verbatim.
 
 A visible and selectable `Pro` option may prove the selected tier for that moment. If `Pro` is unavailable, use the current visible, selected model when its state is readable, even when the UI does not label it the strongest tier. Record its exact label and do not claim a global capability ranking. If the UI explicitly reports that the selected model has reached a usage limit or is unavailable, enter `BLOCKED` when the send control is disabled or a submission fails for that reason. Do not infer model rank from product memory or a prior task, and do not buy or upgrade a plan.
+
+## Reuse a verified browser session
+
+The fixed connection test proves that the browser transport worked; repeating it before every task adds a duplicate message without improving the task-specific checks. After one successful installation gate, reuse that validation while the Codex side browser remains available and authenticated. Before each new task, perform read-only checks for ChatGPT page access, the `Codex Advisory` project, a usable new-chat input, and the current model label. Start a clean project conversation for each task, but do not send another `CONNECTION_OK` test.
+
+After those read-only checks pass, enter `CONNECTED` using the prior successful gate as session evidence and proceed directly to the task-payload workflow. The current task must still establish a clean baseline, verify its current model label, and validate its own payload before submission; prior session validation does not authorize reuse of a previous draft or conversation.
+
+Repeat the fixed gate only for the first authorized use after installation, when the user explicitly requests a connection test, or after concrete evidence invalidates the browser session: authentication expiry, unavailable side browser, inaccessible project, or an actual transport failure. A model usage limit is not by itself a browser-session failure. If read-only checks fail, enter `BLOCKED` or restore access first; do not send a test message to bypass an unresolved blocker.
 
 ## Browser and conversation reuse
 
